@@ -1076,6 +1076,7 @@ dependencies = [
  "png",
  "vulkano",
  "vulkano-shaders",
+ "vulkano-taskgraph",
 ]
 
 [[package]]

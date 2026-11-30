@@ -447,6 +447,9 @@ impl Resources {
         let image_state = physical_resources.try_image(physical_id)?;
         let image = image_state.image();
         let virtual_id = self.add_image(&ImageCreateInfo {
+            format: image.format(),
+            samples: image.samples(),
+            usage: image.usage(),
             sharing: image.sharing(),
             ..Default::default()
         });
@@ -464,6 +467,8 @@ impl Resources {
         let swapchain_state = physical_resources.try_swapchain(id)?;
         let swapchain = swapchain_state.swapchain();
         let virtual_id = self.add_swapchain(&SwapchainCreateInfo {
+            image_format: swapchain.image_format(),
+            image_usage: swapchain.image_usage(),
             image_sharing: swapchain.image_sharing(),
             ..Default::default()
         });
