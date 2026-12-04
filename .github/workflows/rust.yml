@@ -23,7 +23,7 @@ jobs:
             runs-on: [self-hosted, Windows]
             self-hosted: true
             shell: wsl -e wsl-bash {0}
-            target: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-gnu
             target-dir: ~/.cargo/target
           - name: ubuntu-latest
             runs-on: ubuntu-latest
@@ -79,7 +79,7 @@ jobs:
             runs-on: [self-hosted, Windows]
             self-hosted: true
             shell: wsl -e wsl-bash {0}
-            target: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-gnu
             target-dir: ~/.cargo/target-msrv
           - name: ubuntu-latest
             runs-on: ubuntu-latest

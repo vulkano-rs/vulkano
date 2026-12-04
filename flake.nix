@@ -69,7 +69,7 @@
               extensions = [ "clippy" ];
               # Windows CI unfortunately needs to cross-compile from within WSL because Nix doesn't
               # work on Windows.
-              targets = [ "x86_64-pc-windows-msvc" ];
+              targets = [ "x86_64-pc-windows-gnu" ];
             })
             # We use nightly rustfmt features.
             (rust-bin.selectLatestNightlyWith (toolchain: toolchain.rustfmt))
@@ -85,7 +85,7 @@
             (rust-bin.stable.${msrv}.minimal.override {
               # Windows CI unfortunately needs to cross-compile from within WSL because Nix doesn't
               # work on Windows.
-              targets = [ "x86_64-pc-windows-msvc" ];
+              targets = [ "x86_64-pc-windows-gnu" ];
             })
           ] ++ vulkanDependencies;
 
