@@ -1113,8 +1113,39 @@ fn reflect<'global_arena>(
     type_registry: &mut TypeRegistry<'global_arena>,
 ) -> Result<(TokenStream, TokenStream)> {
     let ccx = CodegenContext::default();
-    let shaders_code = generate_shaders(&ccx, name, words, input_paths)?;
+    let shaders_code = generate_shaders(&ccx, name, words, input_paths, options.generate_shaders)?;
     let structs_code = generate_structs(&ccx, options, source, name, words, type_registry)?;
 
     Ok((shaders_code, structs_code))
+}
+
+#[test]
+fn generate_shaders_reflection_only() {
+    let ccx = CodegenContext::default();
+    let words = spirv_bytes_to_words(include_bytes!("../../tests/frag.spv"))
+        .unwrap()
+        .into_owned();
+    let paths = vec!["../tests/frag.spv".to_owned()];
+
+    let loaders = generate_shaders(&ccx, None, &words, paths.clone(), true)
+        .unwrap()
+        .to_string();
+    assert!(loaders.contains("WORDS"), "loaders mode must embed the SPIR-V words");
+    assert!(loaders.contains("fn load"), "loaders mode must emit load functions");
+
+    let reflection_only = generate_shaders(&ccx, None, &words, paths, false)
+        .unwrap()
+        .to_string();
+    assert!(
+        !reflection_only.contains("include_bytes"),
+        "reflection-only mode must not emit an include_bytes! tracking const (its dep edge would force recompilation on any shader edit)"
+    );
+    assert!(
+        !reflection_only.contains("WORDS"),
+        "reflection-only mode must not embed the SPIR-V words"
+    );
+    assert!(
+        !reflection_only.contains("fn load"),
+        "reflection-only mode must not emit loader functions"
+    );
 }

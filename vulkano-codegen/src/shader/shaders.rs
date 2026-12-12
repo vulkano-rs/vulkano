@@ -385,6 +385,7 @@ pub(super) fn generate_shaders(
     name: Option<&str>,
     words: &[u32],
     input_paths: Vec<String>,
+    loaders: bool,
 ) -> Result<TokenStream> {
     let vulkano_path = syn::parse_str::<SynPath>(ccx.vulkano_path).unwrap();
 
@@ -395,6 +396,16 @@ pub(super) fn generate_shaders(
             ::std::include_bytes!( #s )
         }
     });
+
+    if !loaders {
+        // Reflection-only mode: emit nothing — no loaders, no embedded
+        // words, and deliberately no `include_bytes!` tracking const: that
+        // dep edge would force recompilation of the consuming crate on
+        // any shader edit (including body-only ones), defeating the mode.
+        // Reflection-only consumers track recompilation themselves (e.g.
+        // via interface-fingerprint files from their build script).
+        return Ok(quote! {});
+    }
 
     let load_name = if let Some(name) = &name {
         format_ident!("load_{}", name.to_snake_case())

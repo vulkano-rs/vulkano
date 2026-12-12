@@ -483,6 +483,29 @@ pub fn include_vulkano_slang(input: proc_macro::TokenStream) -> proc_macro::Toke
 ///
 /// By default, structs are generated.
 ///
+/// ## `generate_shaders`
+///
+/// ```
+/// # macro_rules! shader { ($($tt:tt)*) => {}; }
+/// #
+/// shader! {
+///     generate_shaders: false,
+///     ...
+/// }
+/// ```
+///
+/// Generate the `load`/`try_load`/`load_unchecked` module loaders and embed the
+/// SPIR-V words. Set to `false` for reflection-only usage: no loader is emitted,
+/// the SPIR-V bytes are not duplicated into the binary, and no
+/// `include_bytes!` recompilation-tracking const is emitted either (that dep
+/// edge would force recompilation on any shader edit, defeating the mode),
+/// while the reflected structs (and their layout asserts) are still generated.
+/// Use this when you load the module yourself — e.g. from SPIR-V linked
+/// separately, or via `bytes:` pointing at build-script output in `OUT_DIR` —
+/// and track recompilation yourself (e.g. via interface fingerprints).
+///
+/// By default, loaders are generated.
+///
 /// ## `custom_derives`
 ///
 /// ```
