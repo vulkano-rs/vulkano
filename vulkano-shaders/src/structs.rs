@@ -1557,7 +1557,19 @@ impl ToTokens for Serializer<'_, TypeStruct<'_>> {
             pub struct #struct_ident {
                 #members_code
             }
-        })
+        });
+
+        // Compile-time layout verification: every member must sit at its
+        // SPIR-V `Offset`, so any padding/alignment drift between the
+        // generated Rust layout and the shader layout fails the build
+        // instead of silently corrupting uniforms at runtime.
+        for member in self.ty.members {
+            let ident = Ident::new(member.name, Span::call_site());
+            let offset = member.offset;
+            tokens.extend(quote! {
+                const _: () = assert!(std::mem::offset_of!(#struct_ident, #ident) == #offset);
+            });
+        }
     }
 }
 
