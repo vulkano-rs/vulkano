@@ -1118,3 +1118,19 @@ fn reflect<'global_arena>(
 
     Ok((shaders_code, structs_code))
 }
+
+#[test]
+fn tracking_path_prefers_iface_sibling() {
+    let dir = std::env::temp_dir().join(format!(
+        "vulkano-shaders-tracking-test-{}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&dir).unwrap();
+    let spv = dir.join("shader.spv");
+    std::fs::write(&spv, []).unwrap();
+    assert_eq!(super::tracking_path(&spv), spv);
+    let iface = dir.join("shader.iface");
+    std::fs::write(&iface, []).unwrap();
+    assert_eq!(super::tracking_path(&spv), iface);
+    let _ = std::fs::remove_dir_all(&dir);
+}

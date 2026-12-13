@@ -2339,6 +2339,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "vulkano-shaders-fingerprint"
+version = "0.35.0"
+dependencies = [
+ "vulkano",
+]
+
+[[package]]
 name = "vulkano-taskgraph"
 version = "0.35.0"
 dependencies = [

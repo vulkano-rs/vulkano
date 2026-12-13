@@ -1,0 +1,20 @@
+[package]
+name = "vulkano-shaders-fingerprint"
+version = "0.35.0"
+authors = ["The vulkano contributors"]
+repository = "https://github.com/vulkano-rs/vulkano/tree/master/vulkano-shaders-fingerprint"
+description = "Interface fingerprint for SPIR-V modules (stable across body-only edits and constant renumbering)"
+documentation = "https://docs.rs/vulkano-shaders-fingerprint"
+readme = "../README.md"
+edition = { workspace = true }
+rust-version = { workspace = true }
+license = { workspace = true }
+homepage = { workspace = true }
+keywords = { workspace = true }
+categories = { workspace = true }
+
+[dependencies]
+vulkano = { workspace = true }
+
+[lints]
+workspace = true
