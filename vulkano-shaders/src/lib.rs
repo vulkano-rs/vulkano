@@ -340,6 +340,14 @@
 //! println!("cargo:rustc-env=SHADER_OUT_DIR={shader_out_dir}");
 //! ```
 //!
+//! If `root_path_env` is not specified but the `SHADER_OUT_DIR` environment variable is set
+//! (for example by a build script via `cargo:rustc-env`), it is used as the root path.
+//!
+//! When a precompiled shader has a sibling `.iface` file containing an interface fingerprint
+//! (see the `vulkano-shaders-fingerprint` crate), the fingerprint file is tracked for
+//! recompilation instead of the shader file itself, so body-only shader edits do not force
+//! recompilation of the consuming crate while interface changes still do.
+//!
 //! ## `include`
 //!
 //! ```
@@ -617,7 +625,17 @@ impl<'global_arena> MacroState<'global_arena> {
         global_arena: &'global_arena Arena,
     ) -> Result<Self> {
         let (root_path, relative_path_error_message) = match options.root_path_env.as_ref() {
-            None => root_path_from_call_site(),
+            None => match env::var_os("SHADER_OUT_DIR") {
+                Some(dir) => {
+                    let root: PathBuf = dir.into();
+                    let error = format!(
+                        "to the path `{}` specified by the env variable `SHADER_OUT_DIR`",
+                        root.display()
+                    );
+                    Ok((root, error))
+                }
+                None => root_path_from_call_site(),
+            },
             Some(root_path_env) => root_path_from_env_var(root_path_env),
         }?;
 
@@ -697,7 +715,8 @@ impl<'global_arena> MacroState<'global_arena> {
 
                 let bytes = read_file(&lit, &path)?;
 
-                let input_paths = vec![path.into_os_string().into_string().unwrap()];
+                let input_paths =
+                    vec![tracking_path(&path).into_os_string().into_string().unwrap()];
 
                 (lit, bytes, input_paths)
             }
@@ -785,6 +804,19 @@ fn root_path_from_call_site() -> Result<(PathBuf, String)> {
     let error = format!("to the file `{file_path:?}` invoking the macro");
 
     Ok((root.into(), error))
+}
+
+/// Returns the path whose mtime should trigger recompilation for a
+/// precompiled shader at `path`: a sibling `.iface` interface
+/// fingerprint file when one exists (stable across body-only shader
+/// edits), otherwise the shader file itself.
+fn tracking_path(path: &Path) -> PathBuf {
+    let iface_path = path.with_extension("iface");
+    if iface_path.is_file() {
+        iface_path
+    } else {
+        path.to_path_buf()
+    }
 }
 
 fn root_path_from_env_var(root_path_env: &LitStr) -> Result<(PathBuf, String)> {
