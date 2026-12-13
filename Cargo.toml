@@ -5,6 +5,7 @@ members = [
     "vulkano",
     "vulkano-macros",
     "vulkano-shaders",
+    "vulkano-shaders-fingerprint",
     "vulkano-taskgraph",
     "vulkano-util",
 ]
