@@ -20,7 +20,6 @@ rustdoc-args = ["--extend-css", "assets/rustdoc.css"]
 foldhash = { workspace = true }
 heck = { workspace = true }
 proc-macro2 = { workspace = true }
-proc-macro-crate = { workspace = true }
 quote = { workspace = true }
 rspirv2 = { workspace = true }
 syn = { workspace = true }

@@ -528,16 +528,25 @@
 use proc_macro::TokenStream;
 use vulkano_codegen::CodegenContext;
 
+#[deprecated(
+    since = "0.36.0",
+    note = "use `vulkano::include_vulkano_glsl!` instead"
+)]
 #[proc_macro]
 pub fn include_vulkano_glsl(input: TokenStream) -> TokenStream {
     vulkano_codegen::include_vulkano_glsl(input.into()).into()
 }
 
+#[deprecated(
+    since = "0.36.0",
+    note = "use `vulkano::include_vulkano_slang!` instead"
+)]
 #[proc_macro]
 pub fn include_vulkano_slang(input: TokenStream) -> TokenStream {
     vulkano_codegen::include_vulkano_slang(input.into()).into()
 }
 
+#[deprecated(since = "0.36.0", note = "use `vulkano::shader!` instead")]
 #[proc_macro]
 pub fn shader(input: TokenStream) -> TokenStream {
     let ccx = CodegenContext::default();

@@ -2317,7 +2317,6 @@ version = "0.35.0"
 dependencies = [
  "foldhash",
  "heck",
- "proc-macro-crate",
  "proc-macro2",
  "quote",
  "rspirv2",
