@@ -129,6 +129,8 @@ Changes to command buffers:
 - Added support for the rest of the `ext_swapchain_maintenance1` extension.
 - Added `Suballocator::allocate_buffer`, a shortcut for suballocating buffers into smaller buffers.
 - Added `TlsfAllocator`, the new go-to suballocator.
+- Added the vulkano-codegen crate, which contains all codegen for vulkano's macros, with vulkano-macros being a shim over this crate. This allows other libraries to make use of our codegen.
+-  The vulkano crate now reexports the `shader!`, `include_vulkano_glsl` and `include_vulkano_slang` macros.
 - Vulkano-shaders: Allow defining per-shader macros in a `shader! { shaders: { ... } }` block in addition to global defines.
 - Vulkano-shaders: Added a `lang` option to the macro for defining the shader language.
 - Vulkano-shaders: Relative includes (`#include "..."`) now work in shader source embedded in Rust, and they are relative to the file in which that source is embedded.
@@ -136,6 +138,7 @@ Changes to command buffers:
 - Vulkano-shaders: Added a `compiler` macro option, which allows you to specify the shader compiler to use.
 - Vulkano-shaders: Added an `entry_point` macro option, which allows you to specify the entry point of the shader source to compile.
 - Vulkano-shaders: The `ty` option is no longer required.
+- Vulkano-macros: all functionality of vulkano-shaders was merged into vulkano-macros; vulkano-shaders has been deprecated.
 
 ### Bugs fixed
 
