@@ -694,7 +694,10 @@ const NIL: u32 = u32::MAX & !DELETED_BIT;
 const DELETED_BIT: u32 = 1 << 31;
 
 struct Queue {
-    head: u32,
+    /// Refers to the current head of the list, which is always a sentinel node.
+    head: AtomicU32,
+    /// Refers to the current tail of the list, which is not necessarily up to date.
+    tail: AtomicU32,
     node_allocator: Arc<NodeAllocator>,
 }
 
@@ -718,7 +721,8 @@ impl Queue {
         drop(guard);
 
         Queue {
-            head: sentinel_index,
+            head: AtomicU32::new(sentinel_index),
+            tail: AtomicU32::new(sentinel_index),
             node_allocator,
         }
     }
@@ -730,84 +734,40 @@ impl Queue {
 
         node.next.store(NIL, Relaxed);
 
-        // SAFETY: `self.head` is always valid.
-        let head_node = unsafe { self.node_allocator.get_unchecked(self.head, guard) };
-
-        let mut prev_node = head_node;
-        let mut curr_index = prev_node.next.load(Acquire);
-
         loop {
-            debug_assert!(!is_deleted(curr_index));
+            let tail_index = self.tail.load(Acquire);
 
-            if curr_index == NIL {
-                match prev_node
-                    .next
-                    .compare_exchange(NIL, index, Release, Acquire)
-                {
-                    Ok(_) => {
-                        // We successfully linked `node` after the tail node.
-                        break;
-                    }
-                    Err(new_curr_index) if is_deleted(new_curr_index) => {
-                        // Another thread deleted `prev_node`. We have to restart from the
-                        // beginning, as our snapshot of the queue is now inconsistent.
-                        prev_node = head_node;
-                        curr_index = prev_node.next.load(Acquire);
-                        continue;
-                    }
-                    Err(new_curr_index) => {
-                        // Another thread linked another node after the tail node. Try to move onto
-                        // the node in the next iteration and try again.
-                        curr_index = new_curr_index;
-                        continue;
-                    }
-                }
-            }
+            debug_assert!(!has_deleted_bit(tail_index));
 
             // SAFETY: We always push indices of existing nodes into the queue.
-            let curr_node = unsafe { self.node_allocator.get_unchecked(curr_index, guard) };
+            let tail_node = unsafe { self.node_allocator.get_unchecked(tail_index, guard) };
 
-            let next_index = curr_node.next.load(Acquire);
+            let next_index = tail_node.next.load(Acquire);
 
-            // Try to unlink any deleted nodes we encounter. We cannot link a node after a deleted
-            // node, and we also cannot unlink a node following a deleted node.
-            if is_deleted(next_index) {
-                match prev_node.next.compare_exchange(
-                    curr_index,
+            if next_index & !DELETED_BIT == NIL {
+                if tail_node
+                    .next
+                    .compare_exchange(next_index, index, Release, Relaxed)
+                    .is_ok()
+                {
+                    // We successfully linked `node` after the tail node.
+
+                    // Try to advance the tail.
+                    let _ = self
+                        .tail
+                        .compare_exchange(tail_index, index, Release, Relaxed);
+
+                    break;
+                }
+            } else {
+                // The tail is lagging behind; try to advance it.
+                let _ = self.tail.compare_exchange(
+                    tail_index,
                     next_index & !DELETED_BIT,
                     Release,
                     Relaxed,
-                ) {
-                    Ok(_) => {
-                        // Our thread unlinked `curr_node`. Deallocate `curr_node` and move onto
-                        // the next node.
-
-                        // SAFETY: We successfully unlinked the node from the queue such that it is
-                        // not reachable going forward and no other thread can be deallocating this
-                        // same node.
-                        unsafe { self.node_allocator.deallocate(curr_index, guard) };
-
-                        curr_index = next_index & !DELETED_BIT;
-                        continue;
-                    }
-                    Err(new_curr_index) if is_deleted(new_curr_index) => {
-                        // Another thread deleted `prev_node`. We have to restart from the
-                        // beginning, as our snapshot of the queue is now inconsistent.
-                        prev_node = head_node;
-                        curr_index = prev_node.next.load(Acquire);
-                        continue;
-                    }
-                    Err(_) => {
-                        // Another thread unlinked `curr_node`. Move onto the next node without
-                        // deallocating `curr_node`.
-                        curr_index = next_index & !DELETED_BIT;
-                        continue;
-                    }
-                }
+                );
             }
-
-            prev_node = curr_node;
-            curr_index = next_index;
         }
     }
 
@@ -817,14 +777,15 @@ impl Queue {
         resources: &Resources,
         guard: &hyaline::Guard<'_>,
     ) {
-        // SAFETY: `self.head` is always valid.
-        let head_node = unsafe { self.node_allocator.get_unchecked(self.head, guard) };
+        let head_index = self.head.load(Acquire);
 
-        let mut prev_node = head_node;
-        let mut curr_index = prev_node.next.load(Acquire);
+        // SAFETY: `self.head` is always valid.
+        let head_node = unsafe { self.node_allocator.get_unchecked(head_index, guard) };
+
+        let mut curr_index = head_node.next.load(Acquire) & !DELETED_BIT;
 
         loop {
-            debug_assert!(!is_deleted(curr_index));
+            debug_assert!(!has_deleted_bit(curr_index));
 
             if curr_index == NIL {
                 break;
@@ -835,41 +796,40 @@ impl Queue {
 
             let next_index = curr_node.next.load(Acquire);
 
-            // Try to unlink any deleted nodes we encounter. We cannot collect and/or delete an
-            // already deleted node, and we also cannot unlink a node following a deleted node.
-            if is_deleted(next_index) {
-                match prev_node.next.compare_exchange(
-                    curr_index,
-                    next_index & !DELETED_BIT,
-                    Release,
-                    Relaxed,
-                ) {
-                    Ok(_) => {
-                        // Our thread unlinked `curr_node`. Deallocate `curr_node` and move onto
-                        // the next node.
+            // Try to unlink a deleted node if it follows the sentinel node. We cannot unlink a
+            // node by changing nodes' `next` indices because that would lead to race conditions
+            // resulting in a corrupted list and livelocks. So we instead advance the list's `head`
+            // index to unlink the node it previously pointed to. The newly pointed-to node is then
+            // the new sentinel node. This way, we have a trivially linear list of nodes, and
+            // `head` and `tail` always point somewhere within that list.
+            if has_deleted_bit(next_index) {
+                let head_index = self.head.load(Relaxed);
 
-                        // SAFETY: We successfully unlinked the node from the queue such that it is
-                        // not reachable going forward and no other thread can be deallocating this
-                        // same node.
-                        unsafe { self.node_allocator.deallocate(curr_index, guard) };
+                // SAFETY: `self.head` is always valid.
+                let head_node = unsafe { self.node_allocator.get_unchecked(head_index, guard) };
 
-                        curr_index = next_index & !DELETED_BIT;
-                        continue;
-                    }
-                    Err(new_curr_index) if is_deleted(new_curr_index) => {
-                        // Another thread deleted `prev_node`. We have to restart from the
-                        // beginning, as our snapshot of the queue is now inconsistent.
-                        prev_node = head_node;
-                        curr_index = prev_node.next.load(Acquire);
-                        continue;
-                    }
-                    Err(_) => {
-                        // Another thread unlinked `curr_node`. Move onto the next node without
-                        // deallocating `curr_node`.
-                        curr_index = next_index & !DELETED_BIT;
-                        continue;
+                if curr_index == head_node.next.load(Relaxed) & !DELETED_BIT {
+                    if self
+                        .head
+                        .compare_exchange(head_index, curr_index, Release, Relaxed)
+                        .is_ok()
+                    {
+                        let tail_index = self.tail.load(Relaxed);
+
+                        if head_index == tail_index {
+                            // Make sure we don't deallocate a reachable node.
+                            let _ = self
+                                .tail
+                                .compare_exchange(tail_index, curr_index, Release, Relaxed);
+                        }
+
+                        // SAFETY: We made sure the node is not reachable anymore.
+                        unsafe { self.node_allocator.deallocate(head_index, guard) };
                     }
                 }
+
+                curr_index = next_index & !DELETED_BIT;
+                continue;
             }
 
             // SAFETY: The caller of `Queue::push` must ensure that the pushed node is not accessed
@@ -878,15 +838,14 @@ impl Queue {
 
             match collect_predicate(biased_frames) {
                 ControlFlow::Continue(false) => {
-                    // The node cannot be collected but there might be more collectable nodes. Move
-                    // onto the next node.
-                    prev_node = curr_node;
+                    // The node cannot be collected, but there might be more collectable nodes.
+                    // Move on to the next node.
                     curr_index = next_index;
                     continue;
                 }
                 ControlFlow::Continue(true) => {
-                    // The node can be collected and there might be more collectable nodes. Collect
-                    // the node and move onto the next.
+                    // The node can be collected, and there might be more collectable nodes.
+                    // Collect the node and move on to the next.
                 }
                 ControlFlow::Break(()) => {
                     // The node cannot be collected and there cannot be more collectable nodes.
@@ -894,44 +853,41 @@ impl Queue {
                 }
             }
 
-            match curr_node.next.compare_exchange(
+            let res = curr_node.next.compare_exchange(
                 next_index,
                 next_index | DELETED_BIT,
-                Release,
                 Relaxed,
-            ) {
-                Ok(_) => {
-                    // Our thread deleted `curr_node`. Collect it and move onto the next node.
+                Relaxed,
+            );
 
-                    // SAFETY: We successfully marked the node as deleted such that no other thread
-                    // can be collecting this same node.
-                    let deferreds = unsafe { &mut *curr_node.deferreds.get() };
+            if res.is_ok() {
+                // Our thread deleted `curr_node`. Collect it and move on to the next node.
 
-                    // SAFETY:
-                    // * The caller must ensure that `resources` is the correct collection for the
-                    //   `deferreds`.
-                    // * The caller must ensure that `frames` have been waited on.
-                    unsafe { collect(resources, deferreds) };
+                // SAFETY: We successfully marked the node as deleted such that no other thread can
+                // be collecting this same node.
+                let deferreds = unsafe { &mut *curr_node.deferreds.get() };
 
-                    prev_node = curr_node;
-                    curr_index = next_index;
-                }
-                Err(_) => {
-                    // Another thread deleted `curr_node` or unlinked `prev_node`. We have to
-                    // restart from the beginning, as our snapshot of the queue is now
-                    // inconsistent.
-                    prev_node = head_node;
-                    curr_index = prev_node.next.load(Acquire);
-                }
+                // SAFETY:
+                // * The caller must ensure that `resources` is the correct collection for the
+                //   `deferreds`.
+                // * The caller must ensure that `frames` have been waited on.
+                unsafe { collect(resources, deferreds) };
+            } else {
+                // Another thread deleted `curr_node` or linked a new node after `curr_node`. Move
+                // on to the next node.
             }
+
+            curr_index = next_index;
         }
     }
 
     unsafe fn drop(&self, resources: &Resources, guard: &hyaline::Guard<'_>) {
-        // SAFETY: `self.head` is always valid.
-        let head_node = unsafe { self.node_allocator.get_unchecked(self.head, guard) };
+        let head_index = self.head.load(Relaxed);
 
-        let mut curr_index = head_node.next.load(Relaxed);
+        // SAFETY: `self.head` is always valid.
+        let head_node = unsafe { self.node_allocator.get_unchecked(head_index, guard) };
+
+        let mut curr_index = head_node.next.load(Relaxed) & !DELETED_BIT;
 
         while curr_index != NIL {
             // SAFETY: We always push indices of existing nodes into the queue.
@@ -939,9 +895,8 @@ impl Queue {
 
             let next_index = curr_node.next.load(Relaxed);
 
-            // The caller must ensure that we have exclusive access to the queue, so we can simply
-            // skip over deleted nodes without unlinking them.
-            if is_deleted(next_index) {
+            // We can't collect deleted nodes; skip over them.
+            if has_deleted_bit(next_index) {
                 curr_index = next_index & !DELETED_BIT;
                 continue;
             }
@@ -950,8 +905,8 @@ impl Queue {
             // to use `compare_exchange` or stronger orderings here.
             curr_node.next.store(next_index | DELETED_BIT, Relaxed);
 
-            // SAFETY: We marked the node as deleted such that the following `Collector::collect`
-            // call cannot reentrantly collect this same node.
+            // SAFETY: We marked the node as deleted such that the following `collect` call cannot
+            // reentrantly collect this same node.
             let deferreds = unsafe { &mut *curr_node.deferreds.get() };
 
             // SAFETY:
@@ -965,7 +920,7 @@ impl Queue {
     }
 }
 
-fn is_deleted(index: u32) -> bool {
+fn has_deleted_bit(index: u32) -> bool {
     index & DELETED_BIT != 0
 }
 
@@ -1059,7 +1014,7 @@ mod tests {
     use crate::tests::test_queues;
     use std::{sync::Barrier, thread};
 
-    const ITERATIONS: u32 = 1000;
+    const ITERATIONS: u32 = 100_000;
     const THREADS: usize = 8;
 
     #[test]
@@ -1097,20 +1052,13 @@ mod tests {
         let (resources, _) = test_queues!();
         let queue = Queue::new();
 
-        // TODO: `Queue::push` is quadratic in isolation.
         {
             let guard = &queue.node_allocator.inner.pin();
-            let (mut next_index, node) = queue.node_allocator.allocate(guard);
-            node.next.store(NIL, Relaxed);
 
-            for _ in 0..ITERATIONS - 1 {
-                let (index, node) = queue.node_allocator.allocate(guard);
-                node.next.store(next_index, Relaxed);
-                next_index = index;
+            for _ in 0..ITERATIONS {
+                let (index, _node) = queue.node_allocator.allocate(guard);
+                unsafe { queue.push(index, guard) };
             }
-
-            let head_node = unsafe { queue.node_allocator.get_unchecked(queue.head, guard) };
-            head_node.next.store(next_index, Relaxed);
         }
 
         assert_eq!(queue_len(&queue), (ITERATIONS, 0));
@@ -1169,8 +1117,9 @@ mod tests {
 
     fn queue_len(queue: &Queue) -> (u32, u32) {
         let guard = &queue.node_allocator.inner.pin();
-        let head_node = unsafe { queue.node_allocator.get_unchecked(queue.head, guard) };
-        let mut curr_index = head_node.next.load(Relaxed);
+        let head_index = queue.head.load(Relaxed);
+        let head_node = unsafe { queue.node_allocator.get_unchecked(head_index, guard) };
+        let mut curr_index = head_node.next.load(Relaxed) & !DELETED_BIT;
         let mut count = 0;
         let mut deleted_count = 0;
 
@@ -1179,7 +1128,7 @@ mod tests {
 
             let next_index = curr_node.next.load(Relaxed);
 
-            if is_deleted(next_index) {
+            if has_deleted_bit(next_index) {
                 deleted_count += 1;
             } else {
                 count += 1;
