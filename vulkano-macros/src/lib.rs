@@ -387,6 +387,14 @@ pub fn include_vulkano_slang(input: proc_macro::TokenStream) -> proc_macro::Toke
 /// println!("cargo:rustc-env=SHADER_OUT_DIR={shader_out_dir}");
 /// ```
 ///
+/// If `root_path_env` is not specified but the `SHADER_OUT_DIR` environment variable is set
+/// (for example by a build script via `cargo:rustc-env`), it is used as the root path.
+///
+/// When a precompiled shader has a sibling `.iface` file containing an interface fingerprint
+/// (see the `vulkano-shaders-fingerprint` crate), the fingerprint file is tracked for
+/// recompilation instead of the shader file itself, so body-only shader edits do not force
+/// recompilation of the consuming crate while interface changes still do.
+///
 /// ## `include`
 ///
 /// ```
