@@ -159,7 +159,13 @@ impl<'global_arena> MacroState<'global_arena> {
         let words = spirv_bytes_to_words(&bytes)
             .map_err(|err| Error::new_spanned(&lit, format!("malformed SPIR-V: {err}")))?;
 
-        let shaders_code = shaders::generate_shaders(self.ccx, shader_name, &words, input_paths)?;
+        let shaders_code = shaders::generate_shaders(
+            self.ccx,
+            shader_name,
+            &words,
+            input_paths,
+            self.options.generate_shaders,
+        )?;
         let structs_code = structs::generate_structs(
             self.ccx,
             self.options,
@@ -355,6 +361,7 @@ struct MacroOptions {
     spirv_version: SpirvVersion,
     vulkan_version: VulkanVersion,
     generate_structs: bool,
+    generate_shaders: bool,
     custom_derives: Vec<SynPath>,
     linalg_type: LinAlgType,
     dump: LitBool,
@@ -380,6 +387,7 @@ impl Parse for MacroInput {
                 .spirv_version
                 .unwrap_or(vulkan_version.to_spirv_version()),
             generate_structs: parser.generate_structs.unwrap_or(true),
+            generate_shaders: parser.generate_shaders.unwrap_or(true),
             custom_derives: parser.custom_derives.unwrap_or_else(|| {
                 vec![
                     parse_quote! { ::std::clone::Clone },
@@ -408,6 +416,7 @@ impl MacroOptions {
             vulkan_version: VulkanVersion::V1_0,
             spirv_version: SpirvVersion::V1_0,
             generate_structs: true,
+            generate_shaders: true,
             custom_derives: Vec::new(),
             linalg_type: LinAlgType::default(),
             dump: LitBool::new(false, Span::call_site()),
@@ -426,6 +435,7 @@ struct MacroInputParser {
     vulkan_version: Option<VulkanVersion>,
     spirv_version: Option<SpirvVersion>,
     generate_structs: Option<bool>,
+    generate_shaders: Option<bool>,
     custom_derives: Option<Vec<SynPath>>,
     linalg_type: Option<LinAlgType>,
     dump: Option<LitBool>,
@@ -444,6 +454,7 @@ impl MacroInputParser {
             vulkan_version: None,
             spirv_version: None,
             generate_structs: None,
+            generate_shaders: None,
             custom_derives: None,
             linalg_type: None,
             dump: None,
@@ -469,6 +480,7 @@ impl MacroInputParser {
                 "vulkan_version" => self.parse_vulkan_version(&field_ident, input)?,
                 "spirv_version" => self.parse_spirv_version(&field_ident, input)?,
                 "generate_structs" => self.parse_generate_structs(&field_ident, input)?,
+                "generate_shaders" => self.parse_generate_shaders(&field_ident, input)?,
                 "custom_derives" => self.parse_custom_derives(&field_ident, input)?,
                 "linalg_type" => self.parse_linalg_type(&field_ident, input)?,
                 "dump" => self.parse_dump(&field_ident, input)?,
@@ -476,7 +488,7 @@ impl MacroInputParser {
                     field_ident,
                     "expected `ty`, `path`, `src`, `bytes`, `entry_point`, `lang`, `compiler`, \
                     `shaders`, `root_path_env`, `include`, `define`, `vulkan_version`, \
-                    `spirv_version`, `generate_structs`, `custom_derives`, `linalg_type` or \
+                    `spirv_version`, `generate_structs`, `generate_shaders`, `custom_derives`, `linalg_type` or \
                     `dump` as a field, found `{field_name}`",
                 ),
             }
@@ -694,6 +706,18 @@ impl MacroInputParser {
         let lit = input.parse::<LitBool>()?;
 
         self.generate_structs = Some(lit.value);
+
+        Ok(())
+    }
+
+    fn parse_generate_shaders(&mut self, field_ident: &Ident, input: ParseStream<'_>) -> Result {
+        if self.generate_shaders.is_some() {
+            bail!(field_ident, "field `generate_shaders` is already defined");
+        }
+
+        let lit = input.parse::<LitBool>()?;
+
+        self.generate_shaders = Some(lit.value);
 
         Ok(())
     }
