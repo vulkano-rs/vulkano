@@ -2719,6 +2719,31 @@ mod tests {
     }
 
     #[test]
+    fn extended_dynamic_state_is_core_in_vulkan_1_3() {
+        let features = DeviceFeatures {
+            extended_dynamic_state: true,
+            ..DeviceFeatures::empty()
+        };
+        let supported = DeviceFeatures::all();
+        let extensions = DeviceExtensions::empty();
+
+        assert!(features
+            .validate(&supported, Version::V1_3, &extensions)
+            .is_ok());
+        assert!(features
+            .validate(&supported, Version::V1_2, &extensions)
+            .is_err());
+
+        let extensions = DeviceExtensions {
+            ext_extended_dynamic_state: true,
+            ..DeviceExtensions::empty()
+        };
+        assert!(features
+            .validate(&supported, Version::V1_2, &extensions)
+            .is_ok());
+    }
+
+    #[test]
     fn one_ref() {
         let (mut device, _) = gfx_dev_and_queue!();
         assert!(Arc::get_mut(&mut device).is_some());

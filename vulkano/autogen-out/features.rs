@@ -335,18 +335,22 @@ pub struct DeviceFeatures {
     pub exclusive_scissor: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceExtendedDynamicStateFeaturesEXT.html#features-extendedDynamicState)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_extended_dynamic_state`](crate::device::DeviceExtensions::ext_extended_dynamic_state)
     pub extended_dynamic_state: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceExtendedDynamicState2FeaturesEXT.html#features-extendedDynamicState2)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_extended_dynamic_state2`](crate::device::DeviceExtensions::ext_extended_dynamic_state2)
     pub extended_dynamic_state2: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceExtendedDynamicState2FeaturesEXT.html#features-extendedDynamicState2LogicOp)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_extended_dynamic_state2`](crate::device::DeviceExtensions::ext_extended_dynamic_state2)
     pub extended_dynamic_state2_logic_op: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceExtendedDynamicState2FeaturesEXT.html#features-extendedDynamicState2PatchControlPoints)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_extended_dynamic_state2`](crate::device::DeviceExtensions::ext_extended_dynamic_state2)
     pub extended_dynamic_state2_patch_control_points: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceExtendedDynamicState3FeaturesEXT.html#features-extendedDynamicState3AlphaToCoverageEnable)
@@ -493,10 +497,12 @@ pub struct DeviceFeatures {
     pub float_representation: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDevice4444FormatsFeaturesEXT.html#features-formatA4B4G4R4)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_4444_formats`](crate::device::DeviceExtensions::ext_4444_formats)
     pub format_a4b4g4r4: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDevice4444FormatsFeaturesEXT.html#features-formatA4R4G4B4)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_4444_formats`](crate::device::DeviceExtensions::ext_4444_formats)
     pub format_a4r4g4b4: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceRGBA10X6FormatsFeaturesEXT.html#features-formatRgba10x6WithoutYCbCrSampler)
@@ -1534,6 +1540,7 @@ pub struct DeviceFeatures {
     pub tessellation_shader: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceTexelBufferAlignmentFeaturesEXT.html#features-texelBufferAlignment)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_texel_buffer_alignment`](crate::device::DeviceExtensions::ext_texel_buffer_alignment)
     pub texel_buffer_alignment: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceImageProcessingFeaturesQCOM.html#features-textureBlockMatch)
@@ -1671,6 +1678,7 @@ pub struct DeviceFeatures {
     pub workgroup_memory_explicit_layout_scalar_block_layout: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT.html#features-ycbcr2plane444Formats)
     ///- Requires one of:
+    ///  - Vulkan API version 1.3
     ///  - Device extension [`ext_ycbcr_2plane_444_formats`](crate::device::DeviceExtensions::ext_ycbcr_2plane_444_formats)
     pub ycbcr2plane444_formats: bool,
     ///- [Vulkan documentation](https://registry.khronos.org/vulkan/specs/1.3-extensions/man/html/VkPhysicalDeviceYcbcrDegammaFeaturesQCOM.html#features-ycbcrDegamma)
@@ -4244,12 +4252,15 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_extended_dynamic_state) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `extended_dynamic_state`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_extended_dynamic_state")],
                                 ),
@@ -4270,12 +4281,15 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_extended_dynamic_state2) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state2)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `extended_dynamic_state2`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_extended_dynamic_state2")],
                                 ),
@@ -4296,12 +4310,15 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_extended_dynamic_state2) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state2)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `extended_dynamic_state2_logic_op`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_extended_dynamic_state2")],
                                 ),
@@ -4322,13 +4339,16 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_extended_dynamic_state2) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state2)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `extended_dynamic_state2_patch_control_points`"
                             .into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_extended_dynamic_state2")],
                                 ),
@@ -5306,12 +5326,13 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_4444_formats) {
+            if !(api_version >= Version::V1_3 || device_extensions.ext_4444_formats) {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `format_a4b4g4r4`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_4444_formats")],
                                 ),
@@ -5332,12 +5353,13 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_4444_formats) {
+            if !(api_version >= Version::V1_3 || device_extensions.ext_4444_formats) {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `format_a4r4g4b4`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_4444_formats")],
                                 ),
@@ -11868,12 +11890,15 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_texel_buffer_alignment) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_texel_buffer_alignment)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `texel_buffer_alignment`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_texel_buffer_alignment")],
                                 ),
@@ -12732,12 +12757,15 @@ impl DeviceFeatures {
                     }),
                 );
             }
-            if !(device_extensions.ext_ycbcr_2plane_444_formats) {
+            if !(api_version >= Version::V1_3
+                || device_extensions.ext_ycbcr_2plane_444_formats)
+            {
                 return Err(
                     Box::new(crate::ValidationError {
                         problem: "contains `ycbcr2plane444_formats`".into(),
                         requires_one_of: RequiresOneOf(
                             &[
+                                RequiresAllOf(&[Requires::APIVersion(Version::V1_3)]),
                                 RequiresAllOf(
                                     &[Requires::DeviceExtension("ext_ycbcr_2plane_444_formats")],
                                 ),
@@ -14318,7 +14346,8 @@ impl DeviceFeatures {
                         '_,
                     >>::default,
                 ),
-            features_4444formats_ext_vk: (device_extensions.ext_4444_formats)
+            features_4444formats_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_4444_formats)
                 .then(<vk::PhysicalDevice4444FormatsFeaturesEXT<'_>>::default),
             features_astc_decode_ext_vk: (device_extensions.ext_astc_decode_mode)
                 .then(<vk::PhysicalDeviceASTCDecodeFeaturesEXT<'_>>::default),
@@ -14382,14 +14411,14 @@ impl DeviceFeatures {
                         '_,
                     >>::default,
                 ),
-            features_extended_dynamic_state2_ext_vk: (device_extensions
-                .ext_extended_dynamic_state2)
+            features_extended_dynamic_state2_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state2)
                 .then(<vk::PhysicalDeviceExtendedDynamicState2FeaturesEXT<'_>>::default),
             features_extended_dynamic_state3_ext_vk: (device_extensions
                 .ext_extended_dynamic_state3)
                 .then(<vk::PhysicalDeviceExtendedDynamicState3FeaturesEXT<'_>>::default),
-            features_extended_dynamic_state_ext_vk: (device_extensions
-                .ext_extended_dynamic_state)
+            features_extended_dynamic_state_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state)
                 .then(<vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT<'_>>::default),
             features_fault_ext_vk: (device_extensions.ext_device_fault)
                 .then(<vk::PhysicalDeviceFaultFeaturesEXT<'_>>::default),
@@ -14538,8 +14567,8 @@ impl DeviceFeatures {
             features_swapchain_maintenance1_ext_vk: (device_extensions
                 .ext_swapchain_maintenance1)
                 .then(<vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT<'_>>::default),
-            features_texel_buffer_alignment_ext_vk: (device_extensions
-                .ext_texel_buffer_alignment)
+            features_texel_buffer_alignment_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_texel_buffer_alignment)
                 .then(<vk::PhysicalDeviceTexelBufferAlignmentFeaturesEXT<'_>>::default),
             features_transform_feedback_ext_vk: (device_extensions
                 .ext_transform_feedback)
@@ -14549,8 +14578,8 @@ impl DeviceFeatures {
                 .then(
                     <vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT<'_>>::default,
                 ),
-            features_ycbcr2_plane444_formats_ext_vk: (device_extensions
-                .ext_ycbcr_2plane_444_formats)
+            features_ycbcr2_plane444_formats_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_ycbcr_2plane_444_formats)
                 .then(<vk::PhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT<'_>>::default),
             features_ycbcr_image_arrays_ext_vk: (device_extensions
                 .ext_ycbcr_image_arrays)
@@ -18826,7 +18855,8 @@ impl DeviceFeatures {
                             self.workgroup_memory_explicit_layout16_bit_access,
                         )
                 }),
-            features_4444formats_ext_vk: (device_extensions.ext_4444_formats)
+            features_4444formats_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_4444_formats)
                 .then(|| {
                     <vk::PhysicalDevice4444FormatsFeaturesEXT<'_>>::default()
                         .format_a4r4g4b4(self.format_a4r4g4b4)
@@ -18974,8 +19004,8 @@ impl DeviceFeatures {
                             self.dynamic_rendering_unused_attachments,
                         )
                 }),
-            features_extended_dynamic_state2_ext_vk: (device_extensions
-                .ext_extended_dynamic_state2)
+            features_extended_dynamic_state2_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state2)
                 .then(|| {
                     <vk::PhysicalDeviceExtendedDynamicState2FeaturesEXT<'_>>::default()
                         .extended_dynamic_state2(self.extended_dynamic_state2)
@@ -19086,8 +19116,8 @@ impl DeviceFeatures {
                             self.extended_dynamic_state3_shading_rate_image_enable,
                         )
                 }),
-            features_extended_dynamic_state_ext_vk: (device_extensions
-                .ext_extended_dynamic_state)
+            features_extended_dynamic_state_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_extended_dynamic_state)
                 .then(|| {
                     <vk::PhysicalDeviceExtendedDynamicStateFeaturesEXT<'_>>::default()
                         .extended_dynamic_state(self.extended_dynamic_state)
@@ -19481,8 +19511,8 @@ impl DeviceFeatures {
                     <vk::PhysicalDeviceSwapchainMaintenance1FeaturesEXT<'_>>::default()
                         .swapchain_maintenance1(self.swapchain_maintenance1)
                 }),
-            features_texel_buffer_alignment_ext_vk: (device_extensions
-                .ext_texel_buffer_alignment)
+            features_texel_buffer_alignment_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_texel_buffer_alignment)
                 .then(|| {
                     <vk::PhysicalDeviceTexelBufferAlignmentFeaturesEXT<'_>>::default()
                         .texel_buffer_alignment(self.texel_buffer_alignment)
@@ -19500,8 +19530,8 @@ impl DeviceFeatures {
                     <vk::PhysicalDeviceVertexInputDynamicStateFeaturesEXT<'_>>::default()
                         .vertex_input_dynamic_state(self.vertex_input_dynamic_state)
                 }),
-            features_ycbcr2_plane444_formats_ext_vk: (device_extensions
-                .ext_ycbcr_2plane_444_formats)
+            features_ycbcr2_plane444_formats_ext_vk: (api_version >= Version::V1_3
+                || device_extensions.ext_ycbcr_2plane_444_formats)
                 .then(|| {
                     <vk::PhysicalDeviceYcbcr2Plane444FormatsFeaturesEXT<'_>>::default()
                         .ycbcr2plane444_formats(self.ycbcr2plane444_formats)

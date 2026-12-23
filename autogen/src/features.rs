@@ -641,7 +641,23 @@ impl FeaturesStruct {
             provided_by: RequiresOneOf(
                 provided_by
                     .iter()
-                    .map(|&provided_by| Requires::from_provided_by(provided_by, extensions))
+                    .flat_map(|&provided_by| {
+                        let requires = Requires::from_provided_by(provided_by, extensions);
+                        let promoted_to = extensions
+                            .get(provided_by)
+                            .and_then(|extension| extension.promotedto.as_deref())
+                            .and_then(|promoted_to| {
+                                promoted_to.strip_prefix("VK_VERSION_").map(|version| {
+                                    let (major, minor) = version.split_once('_').unwrap();
+                                    Requires::APIVersion(Version {
+                                        major: major.parse().unwrap(),
+                                        minor: minor.parse().unwrap(),
+                                    })
+                                })
+                            });
+
+                        std::iter::once(requires).chain(promoted_to)
+                    })
                     .filter(|requires| !requires.is_vulkan_1_0())
                     .collect(),
             ),
