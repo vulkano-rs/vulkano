@@ -1338,6 +1338,7 @@ impl<'a> MemoryAllocateInfo<'a> {
             match next {
                 MemoryImportInfoVk::Fd(next) => val_vk = val_vk.push_next(next),
                 MemoryImportInfoVk::Win32Handle(next) => val_vk = val_vk.push_next(next),
+                MemoryImportInfoVk::Host(next) => val_vk = val_vk.push_next(next),
             }
         }
 
@@ -1462,6 +1463,24 @@ pub enum MemoryImportInfo {
         handle_type: ExternalMemoryHandleType,
         handle: vk::HANDLE,
     },
+    /// Import memory from a host pointer.
+    ///
+    ///  `handle_type` must be either [`ExternalMemoryHandleType::HostAllocation`] or
+    /// [`ExternalMemoryHandleType::HostMappedForeignMemory`].
+    ///
+    /// # Safety
+    /// - `host_pointer` must be a pointer aligned to an integer multiple of
+    ///   `DeviceProperties::min_imported_host_pointer_alignment`
+    /// - If `handle_type` is [`ExternalMemoryHandleType::HostAllocation`], `host_pointer` must be
+    ///   a pointer to [`MemoryAllocateInfo::allocation_size`] number of bytes of host memory.
+    /// - If `handle_type` is [`ExternalMemoryHandleType::HostMappedForeignMemory`], `host_pointer`
+    ///   must be a pointer to [`MemoryAllocateInfo::allocation_size`] number of bytes of host
+    ///   mapped foreign memory.
+    /// - `host_pointer` must not be freed while in use.
+    Host {
+        handle_type: ExternalMemoryHandleType,
+        host_pointer: *mut c_void,
+    },
 }
 
 impl MemoryImportInfo {
@@ -1560,6 +1579,46 @@ impl MemoryImportInfo {
                 // VUID-VkMemoryAllocateInfo-memoryTypeIndex-00645
                 // Can't validate, must be ensured by user
             }
+            MemoryImportInfo::Host {
+                handle_type,
+                host_pointer: _,
+            } => {
+                if !device.enabled_extensions().ext_external_memory_host {
+                    return Err(Box::new(ValidationError {
+                        problem: "is `MemoryImportInfo::Host`".into(),
+                        requires_one_of: RequiresOneOf(&[RequiresAllOf(&[
+                            Requires::DeviceExtension("ext_external_memory_host"),
+                        ])]),
+                        ..Default::default()
+                    }));
+                }
+
+                handle_type.validate_device(device).map_err(|err| {
+                    err.add_context("handle_type")
+                        .set_vuids(&["VUID-VkImportMemoryHostPointerInfoEXT-handleType-parameter"])
+                })?;
+
+                match handle_type {
+                    ExternalMemoryHandleType::HostAllocation
+                    | ExternalMemoryHandleType::HostMappedForeignMemory => {
+                        // VUID-VkMemoryAllocateInfo-allocationSize-01745
+                        // Can't validate, must be ensured by user
+                    }
+                    _ => {
+                        return Err(Box::new(ValidationError {
+                            context: "handle_type".into(),
+                            problem: "is not `ExternalMemoryHandleType::HostAllocation` or \
+                                `ExternalMemoryHandleType::HostMappedForeignMemory`"
+                                .into(),
+                            vuids: &["VUID-VkImportMemoryHostPointerInfoEXT-handleType-01748"],
+                            ..Default::default()
+                        }));
+                    }
+                }
+
+                // VUID-VkMemoryAllocateInfo-memoryTypeIndex-01744
+                // Can't validate, must be ensured by user
+            }
         }
 
         // VUID-VkMemoryAllocateInfo-memoryTypeIndex-00643
@@ -1575,6 +1634,7 @@ impl MemoryImportInfo {
         match self {
             MemoryImportInfo::Fd { handle_type, .. } => *handle_type,
             MemoryImportInfo::Win32 { handle_type, .. } => *handle_type,
+            MemoryImportInfo::Host { handle_type, .. } => *handle_type,
         }
     }
 
@@ -1593,6 +1653,14 @@ impl MemoryImportInfo {
                     .handle_type(handle_type.into())
                     .handle(handle),
             ),
+            MemoryImportInfo::Host {
+                handle_type,
+                host_pointer,
+            } => MemoryImportInfoVk::Host(
+                vk::ImportMemoryHostPointerInfoEXT::default()
+                    .handle_type(handle_type.into())
+                    .host_pointer(host_pointer),
+            ),
         }
     }
 }
@@ -1600,6 +1668,7 @@ impl MemoryImportInfo {
 pub(crate) enum MemoryImportInfoVk {
     Fd(vk::ImportMemoryFdInfoKHR<'static>),
     Win32Handle(vk::ImportMemoryWin32HandleInfoKHR<'static>),
+    Host(vk::ImportMemoryHostPointerInfoEXT<'static>),
 }
 
 vulkan_bitflags_enum! {
